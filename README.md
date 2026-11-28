@@ -79,6 +79,35 @@ ok = driver.Write("DB1.Speed", new ValueReal(12.5f));
 driver.Disconnect();                       // idempotent; Dispose() is equivalent
 ```
 
+## API Reference
+
+### S7CommPlusConnection
+
+| Member | Description |
+|---|---|
+| `bool Connect(string host, int port, string user, string password)` | Connect (TLS / non-TLS auto-detected); `true` on success |
+| `void Disconnect()` | Disconnect and release the link (idempotent; `Dispose()` is equivalent) |
+| `bool IsConnected` | Connection state |
+| `bool LoadSymbolsFromPLC()` | Load the symbol tree online from the PLC |
+| `int LoadSymbolsFromFile(string path)` | Load the symbol tree from a TIA Portal project (`.apXX`) or archive (`.zapXX`); returns `0` on success |
+| `List<SymbolNode> Browse(string symbolPath)` | Expand one level of the tree (`null` = top level; lazy loading) |
+| `List<SymbolNode> LoadAllSymbolicInfo()` | Fully expand and return all symbols |
+| `bool Read(List<string> names, out List<PValue> values)` | Batch read |
+| `bool Write(string name, PValue value)` | Single typed write (e.g. `new ValueReal(12.5f)`) |
+| `bool Write(List<string> names, List<PValue> values)` | Batch write |
+| `bool WriteByText(string name, string text)` | Write by text, auto-parsed to the symbol type |
+| `int LastErrorCode` / `string LastErrorText` | Per-instance result of the last operation |
+| `ILogger Logger` | Optional logging injection (NullLogger when unset) |
+
+### SymbolNode (tree node / symbol)
+
+| Member | Description |
+|---|---|
+| `string Name` / `string SymbolPath` | Node name / full symbol path |
+| `VarType Datatype` | Data type |
+| `bool IsContainer` | `true` for groups / structs / arrays that can be expanded further |
+| `AccessRight Access` | Access right (read / write / none) |
+
 ## Building
 
 Open `S7CommPlusDriver.sln` in Visual Studio 2017+ and build; or from the command line:
