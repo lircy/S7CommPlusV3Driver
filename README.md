@@ -106,9 +106,6 @@ driver.Disconnect();                       // idempotent; Dispose() is equivalen
 | `ILogger Logger` | Optional logging injection (NullLogger when unset) |
 | `LogLevel MinimumLogLevel` | Minimum log level forwarded to `Logger` |
 | `bool UseSecureCommunication` | Whether TLS secure communication is in use |
-| `int NegotiatedPduSize` | Negotiated PDU size |
-| `string DetectedFirmwareVersion` | Detected PLC firmware version |
-| `string ServerSessionName` | Server session name |
 | `ReconnectOptions Reconnect` | Auto-reconnect config: `Enabled` / `MaxRetries` / `InitialDelayMs` / `MaxDelayMs` / `Multiplier` |
 | `int ReconnectAttempts` | Reconnect attempt counter |
 | Events `ConnectionLost` / `Reconnecting` / `Reconnected` | Reconnect notifications (background thread; UI must marshal) |
