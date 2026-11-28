@@ -81,13 +81,12 @@ driver.Disconnect();                       // idempotent; Dispose() is equivalen
 
 ## API Reference
 
-### S7CommPlusConnection
+### S7CommPlusConnection — Methods
 
 | Member | Description |
 |---|---|
-| `bool Connect(string host, int port, string user, string password)` | Connect (TLS / non-TLS auto-detected); `true` on success |
+| `bool Connect(string host, int port = 102, string user = "", string password = "", int timeoutMs = 5000)` | Connect (TLS / non-TLS auto-detected); `true` on success |
 | `void Disconnect()` | Disconnect and release the link (idempotent; `Dispose()` is equivalent) |
-| `bool IsConnected` | Connection state |
 | `bool LoadSymbolsFromPLC()` | Load the symbol tree online from the PLC |
 | `int LoadSymbolsFromFile(string path)` | Load the symbol tree from a TIA Portal project (`.apXX`) or archive (`.zapXX`); returns `0` on success |
 | `List<SymbolNode> Browse(string symbolPath)` | Expand one level of the tree (`null` = top level; lazy loading) |
@@ -96,8 +95,23 @@ driver.Disconnect();                       // idempotent; Dispose() is equivalen
 | `bool Write(string name, PValue value)` | Single typed write (e.g. `new ValueReal(12.5f)`) |
 | `bool Write(List<string> names, List<PValue> values)` | Batch write |
 | `bool WriteByText(string name, string text)` | Write by text, auto-parsed to the symbol type |
+
+### S7CommPlusConnection — Properties
+
+| Member | Description |
+|---|---|
+| `bool IsConnected` | Connection state |
+| `DeviceInfo DeviceInformation` | Device info (available after Connect) |
 | `int LastErrorCode` / `string LastErrorText` | Per-instance result of the last operation |
 | `ILogger Logger` | Optional logging injection (NullLogger when unset) |
+| `LogLevel MinimumLogLevel` | Minimum log level forwarded to `Logger` |
+| `bool UseSecureCommunication` | Whether TLS secure communication is in use |
+| `int NegotiatedPduSize` | Negotiated PDU size |
+| `string DetectedFirmwareVersion` | Detected PLC firmware version |
+| `string ServerSessionName` | Server session name |
+| `ReconnectOptions Reconnect` | Auto-reconnect config: `Enabled` / `MaxRetries` / `InitialDelayMs` / `MaxDelayMs` / `Multiplier` |
+| `int ReconnectAttempts` | Reconnect attempt counter |
+| Events `ConnectionLost` / `Reconnecting` / `Reconnected` | Reconnect notifications (background thread; UI must marshal) |
 
 ### SymbolNode (tree node / symbol)
 
