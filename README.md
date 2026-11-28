@@ -1,14 +1,19 @@
 # S7CommPlusDriver
 
-An open-source .NET implementation of the S7CommPlus protocol for communicating with Siemens S7-1200 / S7-1500 series PLCs.
+A .NET driver for the S7CommPlus protocol, communicating with Siemens S7-1200 / S7-1500 series PLCs. Shipped as a prebuilt library with a console demo, a WinForms demo, and a native-library test demo.
+
+- Target framework: .NET Framework 4.0+ (buildable with VS2017+)
+- Namespace: `S7CommPlusDriver`
+- Default port: TCP 102
+- AnyCPU build: a single output runs on both x86 and x64.
 
 ---
 
 ## ⚠️ Important Notices
 
-1. **This project is based on [thomas-v2/S7CommPlusDriver](https://github.com/thomas-v2/S7CommPlusDriver).** All credit for the original protocol implementation goes to Thomas Wiens.
+1. **This project is based on [thomas-v2/S7CommPlusDriver](https://github.com/thomas-v2/S7CommPlusDriver).** Credit for the original protocol implementation goes to Thomas Wiens.
 
-2. **The non-TLS authentication algorithm (HarpoS7Native) is based on [bonk-dev/HarpoS7](https://github.com/bonk-dev/HarpoS7).** That repository provides the reverse-engineered implementation of the S7CommPlus non-TLS authentication and encryption primitives.
+2. **The non-TLS authentication native library (HarpoS7Native) is based on [bonk-dev/HarpoS7](https://github.com/bonk-dev/HarpoS7).**
 
 3. **This driver is still under active development and testing. DO NOT use it in production environments.** The protocol implementation may contain unknown defects, and production use could result in equipment downtime, data loss, or other severe consequences.
 
@@ -16,109 +21,85 @@ An open-source .NET implementation of the S7CommPlus protocol for communicating 
 
 ## Features
 
-- Full S7CommPlus protocol stack (ProtocolVersion V1 / V2 / V3)
-- TLS-encrypted connections with automatic detection and fallback
-- PlcSim (soft PLC) and RealPlc (S7-1200/S7-1500 hardware) non-TLS authentication paths
-- **True AnyCPU build**: single compilation output supporting both x86 and x64 runtimes
-- Automatic key rotation (30-minute interval) driven by a high-precision multimedia timer
-- Authentication key material reuse optimization (key rotation < 20 μs)
+- S7CommPlus protocol stack (ProtocolVersion V1 / V2 / V3)
+- TLS and non-TLS connections, auto-detected; supports PLCSIM Advanced (soft PLC) and physical S7-1200/S7-1500
+- Automatic session key management
+- **Offline TIA Portal symbol loading**: V10.5–V21 project files (`.apXX`) and project archives (`.zapXX`)
 - Dynamic PLC variable tree browsing (nested UDT / FB / Struct / multi-dimensional arrays / Failsafe DBs)
 - Batch read/write with automatic PDU-size-aware fragmentation
 - Subscription and alarming support
 - PLC operating state control (RUN / STOP)
-- Tag comment retrieval (XML format, multi-language support)
+- Tag comment retrieval (XML format, multi-language)
 - Password legitimation
 
-## Project Structure
+## Package Layout
 
 ```
-S7CommPlusDriver-master/
-├── src/
-│   ├── S7CommPlusDriver/        # Core protocol library
-│   │   ├── Core/                # S7CommPlus protocol object model
-│   │   ├── ClientApi/           # Client API (PlcTag, Browser, ItemAddress)
-│   │   ├── Net/                 # Transport layer (S7Client, MsgSocket)
-│   │   ├── OpenSSL/             # TLS P/Invoke layer (OpenSSL 3.x)
-│   │   ├── Legitimation/        # Password authentications
-│   │   ├── Alarming/            # Alarm handling
-│   │   ├── Subscriptions/       # Subscription management
-│   │   ├── MmTimer.cs           # High-precision multimedia timer (integrated)
-│   │   └── S7CommPlusConnection.cs  # Main connection entry point
-│   ├── HarpoS7Wrapper/          # Non-TLS auth/encryption P/Invoke wrappers
-│   │   ├── HarpoS7Native.cs     # C++ DLL runtime dispatch (Impl64/Impl32)
-│   │   └── Authentication.cs    # Auth API wrappers
-│   ├── HarpoS7Native/           # C++ native authentication library
-│   │   ├── src/auth/            # PlcSim / RealPlc authentication
-│   │   ├── src/transforms/      # Monolith transforms (boolean circuits)
-│   │   ├── src/monoliths/       # Auto-generated bit-operation code
-│   │   └── include/harpos7/     # C API headers
-│   ├── S7CommPlusGUIBrowser/    # GUI browser demo application
-│   ├── DriverTest/              # Driver functional tests
-│   └── TestHarpoS7Native/       # C++ native library benchmarks
-├── MmTimer/                     # Original multimedia timer project (reference)
-└── 更新履历.txt                 # Detailed changelog (Chinese)
+S7CommPlusDriver.sln                      Solution file
+├─ Lib\                                   Prebuilt assemblies + native dependencies
+│  ├─ S7CommPlusDriver.dll                Driver library (namespace: S7CommPlusDriver)
+│  ├─ HarpoS7Wrapper.dll                  Non-TLS auth wrapper
+│  ├─ HarpoS7Native_x64.dll / _x86.dll    Native auth libraries
+│  ├─ libcrypto-3*.dll / libssl-3*.dll    OpenSSL 3.x (TLS)
+│  ├─ TiaProjectParser.dll                TIA Portal project parser
+│  ├─ BouncyCastle.Crypto.dll / Newtonsoft.Json.dll / System.ValueTuple.dll / zlib.net.dll
+│  └─ Net4x.Extensions.Logging.Abstractions.dll   ILogger abstraction dependency
+├─ TestS7CommPlusDriver.Console\          Console demo
+├─ TestS7CommPlusDriver.GUI\              WinForms demo
+└─ TestHarpoS7Native\                     Native-library test demo
 ```
-
-## Build Requirements
-
-- **.NET Framework 4.0+** (C# projects)
-- **Visual Studio 2017+** or MSBuild 15.0+
-- **C++ compiler** (MSVC 2017+), for building HarpoS7Native DLLs
-- **OpenSSL 3.x** (libcrypto-3, libssl-3), for TLS connections
-- **Windows** (multimedia timer depends on winmm.dll)
-
-### Build Steps
-
-1. Build the HarpoS7Native C++ DLLs (`HarpoS7Native_x86.dll` and `HarpoS7Native_x64.dll`)
-2. Place the built DLLs into `src/HarpoS7Wrapper/`
-3. Open `src/S7CommPlusDriver.sln`, select **Release | Any CPU**, build the solution
-4. Output goes to `bin/` — includes `S7CommPlusDriver.dll` and all dependencies
 
 ## Quick Start
 
 ```csharp
-var connection = new S7CommPlusConnection();
+using S7CommPlusDriver;
 
-// Optional: set PLC info to influence ServerSession and SessionKey selection
-connection.PLCInformation.MLFB = "6ES7 517-3FJ00-0AB0";
-connection.PLCInformation.Firmware = "V2.2";
+var driver = new S7CommPlusConnection();
+// driver.Logger = new MyLogger();        // optional: inject Microsoft.Extensions.Logging.ILogger
 
-// Connect to PLC
-int result = connection.Connect("192.168.0.1", password: "your_password");
-if (result != 0)
-    throw new Exception($"Connection failed: {result}");
+bool ok = driver.Connect("192.168.0.1", 102, "user", "password");   // true = success
 
-// Read variables
-var addressList = new List<ItemAddress>
-{
-    new ItemAddress { AccessArea = 0x8a0e0001, AccessSubArea = 0x00000002, LID = { 1 } }
-};
-connection.ReadValues(addressList, out var values, out var errors);
+// Offline TIA Portal project (.apXX / .zapXX), or online from the PLC.
+// LoadSymbolsFromFile returns 0 on success.
+bool loaded = driver.LoadSymbolsFromFile("project.ap17") == 0;   // or: driver.LoadSymbolsFromPLC()
 
-// Browse the variable tree
-connection.Browse(out var varInfoList);
+// Browse the tree: null = top level; pass a node's SymbolPath to expand it
+List<SymbolNode> groups = driver.Browse(null);
+List<SymbolNode> leaves = driver.LoadAllSymbolicInfo();   // all leaf symbols
 
-// Disconnect
-connection.Disconnect();
+// Batch read
+var names = new List<string> { "DB1.Start", "DB1.Speed" };
+List<PValue> values;
+ok = driver.Read(names, out values);       // values[i].ToString() shows the value
+
+// Write (by text, auto-parsed to the symbol type; or typed value)
+ok = driver.WriteByText("DB1.Start", "true");
+ok = driver.Write("DB1.Speed", new ValueReal(12.5f));
+
+driver.Disconnect();                       // idempotent; Dispose() is equivalent
 ```
 
-## Technical Highlights
+## Building
 
-### Authentication Paths
+Open `S7CommPlusDriver.sln` in Visual Studio 2017+ and build; or from the command line:
 
-| Path    | PLC Type                    | Crypto                                     | Notes                     |
-|---------|-----------------------------|--------------------------------------------|---------------------------|
-| TLS     | S7-1200/1500 (secure mode)  | OpenSSL 3.x                                | Auto-detected & switched  |
-| PlcSim  | PLCSIM Advanced             | EC P-256 + AES-CTR + HMAC-SHA256           | Software simulation       |
-| RealPlc | S7-1200/1500 (non-secure)   | Monolith boolean circuit transforms        | Physical hardware         |
+```
+MSBuild S7CommPlusDriver.sln /p:Configuration=Debug
+```
 
-### Key Rotation
+All demo projects reference the prebuilt assemblies in `Lib\`. The native libraries (HarpoS7Native, OpenSSL 3.x) are shipped in `Lib\` and copied to the output directory automatically — no C++ toolchain or separate native build is required.
 
-After connection establishment, session keys are rotated automatically every 30 minutes. The first authentication generates fresh key material; subsequent rotations reuse the seed/IV (matching the behavior of Siemens' commercial AGLink driver), completing in under 20 μs for zero-impact key rotation.
+## Test Demos
 
-### AnyCPU Runtime Dispatch
+**Console** (`TestS7CommPlusDriver.Console.exe`):
 
-A single build output automatically selects the correct x64 or x86 native DLL (HarpoS7Native / OpenSSL) at runtime based on `Environment.Is64BitProcess`. No separate architecture-specific builds or distributions are needed.
+```
+TestS7CommPlusDriver.Console.exe <host> [port=102] [user] [password] [projectPath]
+```
+
+Connects to the PLC, loads the symbol tree (offline TIA Portal project when `projectPath` is given, otherwise online from the PLC), prints the top-level symbol groups, sample-reads up to 8 readable leaf variables, then disconnects. Read-only demo — write examples are shown as comments at the end of `Program.cs`.
+
+**GUI** (`TestS7CommPlusDriver.GUI.exe`): enter host/port/credentials in the connection area -> load a TIA Portal project or fetch the online tree -> pick variables in the tree (lazy expansion) -> single-point read/write. Driver logs are written to the log area through the injected ILogger.
 
 ## License
 
@@ -137,4 +118,4 @@ License, or (at your option) any later version.
 ## Acknowledgments
 
 - [thomas-v2/S7CommPlusDriver](https://github.com/thomas-v2/S7CommPlusDriver) — Original S7CommPlus protocol .NET implementation
-- [bonk-dev/HarpoS7](https://github.com/bonk-dev/HarpoS7) — Reverse-engineered S7CommPlus non-TLS authentication primitives
+- [bonk-dev/HarpoS7](https://github.com/bonk-dev/HarpoS7) — S7CommPlus non-TLS authentication native library
