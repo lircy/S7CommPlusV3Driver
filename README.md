@@ -89,13 +89,25 @@ driver.Disconnect();                       // idempotent; Dispose() is equivalen
 | `void Disconnect()` | Disconnect and release the link (idempotent; `Dispose()` is equivalent) |
 | `bool LoadSymbolsFromPLC()` | Load the symbol tree online from the PLC |
 | `int LoadSymbolsFromFile(string path)` | Load the symbol tree from a TIA Portal project (`.apXX`) or archive (`.zapXX`); returns `0` on success |
+| `List<string> GetListOfPlcs()` | PLC names in the loaded project (offline = every PLC; online = the connected PLC). Used to build one tree root per PLC |
+| `int SelectPlc(string name)` | Switch the active PLC in a multi-PLC offline project (re-materializes the leaf table); `0` on success, `-1` if the name is not in the project. Online single-PLC: no-op, returns `0` |
 | `List<SymbolNode> Browse(string symbolPath)` | Expand one level of the tree (`null` = top level; lazy loading) |
 | `List<SymbolNode> LoadAllSymbolicInfo()` | Fully expand and return all symbols |
 | `bool Read(List<string> names, out List<PValue> values)` | Batch read |
 | `bool Write(string name, PValue value)` | Single typed write (e.g. `new ValueReal(12.5f)`) |
 | `bool Write(List<string> names, List<PValue> values)` | Batch write |
 | `bool WriteByText(string name, string text)` | Write by text, auto-parsed to the symbol type |
+| `bool TryCreateValueFromText(string symbol, string text, out PValue value)` | Parse text into a typed `PValue` for the symbol's type (no write); `true` on success |
+| `bool TryResolveSymbolType(string variableName, out VarType datatype)` | Resolve an addressable leaf's native data type; `false` for bare containers or when symbols are not loaded |
+| `bool TryGetDbNumber(string variableName, out int dbNumber)` | Get the DB number of a symbol; `true` when it resolves to a DB leaf |
+| `bool TryGetNonOptimizedOffset(string variableName, out uint byteOffset, out int bitOffset)` | Get a symbol's non-optimized byte / bit offset |
+| `bool TryGetClassicAddress(string variableName, out string area, out int dbNumber, out uint byteOffset, out int bitOffset)` | Get the classic S7 address: `area` = `"DB"`/`"I"`/`"Q"`/`"M"`/`"T"`/`"C"` (`null` when unavailable), DB number, byte / bit offset. Requires symbols loaded; does not access the PLC |
 | `bool TryGetComment(string symbol, out string comment)` | Get a symbol's declaration comment (node remark); `true` when the name is an addressable leaf (empty `comment` = no comment). Requires symbols loaded; same source as `SymbolNode.Comment` |
+| `int SetPlcOperatingState(int state)` | Set the CPU operating state (RUN / STOP); `0` on success |
+| `bool SubscribeValues(List<string> symbolPaths, ValueNotifyMode mode, Action<Dictionary<string, PValue>> onNotify)` | Subscribe to value changes (controller pushes; no client-side polling). `mode` = `ChangedOnly` / `FullSnapshot` (see below). Callback runs on the driver's notify thread; one value subscription per connection |
+| `bool UnsubscribeValues()` | Stop the value subscription (idempotent; a new subscription can be created afterwards) |
+| `bool SubscribeAlarms(Action<Dictionary<string, DateTime>> onAlarm, bool sendAlarmTexts = true)` | Subscribe to alarms (controller pushes occurrence / clearance). Callback payload maps alarm text → event time and runs on the driver's notify thread |
+| `bool UnsubscribeAlarms()` | Stop the alarm subscription (idempotent) |
 
 ### S7CommPlusConnection — Properties
 
@@ -120,6 +132,13 @@ driver.Disconnect();                       // idempotent; Dispose() is equivalen
 | `bool IsContainer` | `true` for groups / structs / arrays that can be expanded further |
 | `AccessRight Access` | Access right (read / write / none) |
 | `string Comment` | Declaration comment (node remark); empty when none |
+
+### ValueNotifyMode (value-subscription push mode)
+
+| Member | Description |
+|---|---|
+| `ChangedOnly` | Callback only when values change; the payload contains just the changed items |
+| `FullSnapshot` | Callback every subscription cycle; the payload contains the full current snapshot of the subscribed list |
 
 ## Building
 
