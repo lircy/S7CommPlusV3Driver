@@ -1,4 +1,4 @@
-namespace TestS7CommPlusDriver.GUI
+﻿namespace TestS7CommPlusDriver.GUI
 {
     partial class Form1
     {

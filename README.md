@@ -95,6 +95,7 @@ driver.Disconnect();                       // idempotent; Dispose() is equivalen
 | `bool Write(string name, PValue value)` | Single typed write (e.g. `new ValueReal(12.5f)`) |
 | `bool Write(List<string> names, List<PValue> values)` | Batch write |
 | `bool WriteByText(string name, string text)` | Write by text, auto-parsed to the symbol type |
+| `bool TryGetComment(string symbol, out string comment)` | Get a symbol's declaration comment (node remark); `true` when the name is an addressable leaf (empty `comment` = no comment). Requires symbols loaded; same source as `SymbolNode.Comment` |
 
 ### S7CommPlusConnection — Properties
 
@@ -118,6 +119,7 @@ driver.Disconnect();                       // idempotent; Dispose() is equivalen
 | `VarType Datatype` | Data type |
 | `bool IsContainer` | `true` for groups / structs / arrays that can be expanded further |
 | `AccessRight Access` | Access right (read / write / none) |
+| `string Comment` | Declaration comment (node remark); empty when none |
 
 ## Building
 

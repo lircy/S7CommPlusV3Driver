@@ -187,17 +187,7 @@ namespace TestS7CommPlusDriver.GUI
         private void ExpandPlc(TreeNode plcNode)
         {
             TreeTag plcTag = (TreeTag)plcNode.Tag;
-            if (plcTag.PlcIndex != _activePlcIndex)
-            {
-                // 叶表按活动 PLC 出, SelectPlc 自己重取, 这一台的块、类型与权限才跟着换过来。
-                if (_native.SelectPlc(plcTag.PlcName) != 0)
-                {
-                    AppendLog("SelectPlc(" + plcTag.PlcName + ") 失败, 该 PLC 的变量类型/权限不可用");
-                    return;
-                }
-                _activePlcIndex = plcTag.PlcIndex;
-                AppendLog("活动 PLC 已切到 " + plcTag.PlcName);
-            }
+            if (!EnsureActivePlc(plcTag.PlcIndex, plcTag.PlcName)) return;
 
             // 展开即替换占位符: 直接调用 (FillTree 单 PLC 路径) 时也要先清, 否则 "Loading..." 会留在首位。
             plcNode.Nodes.Clear();
@@ -205,13 +195,28 @@ namespace TestS7CommPlusDriver.GUI
             treeSymbols.BeginUpdate();
             try
             {
-                foreach (SymbolNode node in roots) AddChild(plcNode.Nodes, node);
+                foreach (SymbolNode node in roots) AddChild(plcNode.Nodes, node, plcTag.PlcIndex, plcTag.PlcName);
             }
             finally
             {
                 treeSymbols.EndUpdate();
             }
             AppendLog(plcTag.PlcName + ": 顶层 " + roots.Count + " 个节点 (块 + 五个固定区)");
+        }
+
+        /// <summary>把活动 PLC 切到指定台 (驱动叶表按活动 PLC 出, 符号路径剥了 PLC 前缀, 两台同名路径相同);
+        /// 已是活动台则不动, 切换失败记日志回 false。展开成员/选中节点/读写前都须先落到节点所属台, 否则控制器间串叶。</summary>
+        private bool EnsureActivePlc(int plcIndex, string plcName)
+        {
+            if (plcIndex == _activePlcIndex) return true;
+            if (_native.SelectPlc(plcName) != 0)
+            {
+                AppendLog("SelectPlc(" + plcName + ") 失败, 该 PLC 的变量类型/权限不可用");
+                return false;
+            }
+            _activePlcIndex = plcIndex;
+            AppendLog("活动 PLC 已切到 " + plcName);
+            return true;
         }
 
         /// <summary>容器节点预置占位子节点以显示展开箭头; 节点文本只有名字。</summary>
@@ -240,12 +245,14 @@ namespace TestS7CommPlusDriver.GUI
         /// </summary>
         private void ExpandMembers(TreeNode node, TreeTag tag)
         {
+            // 先切到节点所属 PLC 再 Browse: 驱动只认活动 PLC 的叶表, 不切台会拿到别台同名路径的叶 (串叶)。
+            if (!EnsureActivePlc(tag.PlcIndex, tag.PlcName)) return;
             List<SymbolNode> children = BrowseChildren(tag.Key, node);
             node.Nodes.Clear();
             treeSymbols.BeginUpdate();
             try
             {
-                foreach (SymbolNode child in children) AddChild(node.Nodes, child);
+                foreach (SymbolNode child in children) AddChild(node.Nodes, child, tag.PlcIndex, tag.PlcName);
             }
             finally
             {
@@ -268,10 +275,11 @@ namespace TestS7CommPlusDriver.GUI
             }
         }
 
-        /// <summary>挂一个子节点: 名称、类型与权限一律取驱动给的那份 SymbolNode。</summary>
-        private static void AddChild(TreeNodeCollection parent, SymbolNode node)
+        /// <summary>挂一个子节点: 名称、类型与权限一律取驱动给的那份 SymbolNode; 所属 PLC 随父节点传下来,
+        /// 子树每个节点都记得自己属哪台, 展开/选中/读写据此切活动 PLC。</summary>
+        private static void AddChild(TreeNodeCollection parent, SymbolNode node, int plcIndex, string plcName)
         {
-            AddNode(parent, new TreeTag { Node = node }, node.Name);
+            AddNode(parent, new TreeTag { Node = node, PlcIndex = plcIndex, PlcName = plcName }, node.Name);
         }
 
         /// <summary>类型框: 叶给 VarType 名, 数组分组层给 "Array of 元素类型", 块/区/PLC 根留空。
@@ -294,6 +302,9 @@ namespace TestS7CommPlusDriver.GUI
                 tbDatatype.Text = string.Empty;
                 return;
             }
+            // 选中即把活动 PLC 切到该节点所属台: 读写框里的符号路径剥了 PLC 前缀, 两台同名路径相同,
+            // 不切台就会读写到别台同名叶。PLC 根 (IsPlc) 也带 PlcIndex/PlcName, 同样切。
+            EnsureActivePlc(tag.PlcIndex, tag.PlcName);
             tbSymbol.Text = tag.Key ?? string.Empty;
             // 类型框一律按驱动给的那份类型回填, 不因"是容器"清空: 数组分组层给元素类型 (它自身不可寻址,
             // 叶表里没有这一行), 块/区/PLC 根没有类型可给 → 空串。
